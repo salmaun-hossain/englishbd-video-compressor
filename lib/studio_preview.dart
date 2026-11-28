@@ -3,16 +3,18 @@ part of 'main.dart';
 class _StudioPanel extends StatelessWidget {
   const _StudioPanel({
     required this.child,
+    this.background,
     this.padding = const EdgeInsets.all(18),
   });
   final Widget child;
+  final Color? background;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.surface,
+      color: background ?? colors.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: colors.outlineVariant),
         borderRadius: BorderRadius.circular(22),
@@ -114,8 +116,9 @@ class _EncodingPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
     return _StudioPanel(
+      background: accents.blueSurface,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: .62),
         duration: _motionTime(context, 850),
@@ -131,14 +134,15 @@ class _EncodingPreview extends StatelessWidget {
                     value: progress,
                     strokeWidth: 8,
                     strokeCap: StrokeCap.round,
-                    backgroundColor: color.primaryContainer,
+                    color: accents.blue,
+                    backgroundColor: accents.blue.withValues(alpha: .18),
                     semanticsLabel: 'Sample encoding progress',
                   ),
                   Center(
                     child: Text(
                       '${(progress * 100).round()}%',
                       style: TextStyle(
-                        color: color.primary,
+                        color: accents.blueInk,
                         fontWeight: FontWeight.w800,
                         fontFeatures: const [ui.FontFeature.tabularFigures()],
                         fontSize: 32,
@@ -172,14 +176,30 @@ class _SavingsPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
     return _StudioPanel(
+      background: Color.alphaBlend(
+        accents.gold.withValues(alpha: .14),
+        colors.surface,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '57.4 MB saved',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(color: colors.primary, fontWeight: FontWeight.w800),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: accents.gold,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                '57.4 MB saved',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: accents.goldInk,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 17),
           _SizeBar(

@@ -69,3 +69,47 @@ class EnglishBdColors {
     border: Color(0x1affffff),
   );
 }
+
+// Accent colors from EnglishBD's learner UI.
+class LearnerAccents {
+  const LearnerAccents._({
+    required this.blue,
+    required this.blueInk,
+    required this.blueSurface,
+    required this.band,
+    required this.bandInk,
+    required this.gold,
+    required this.goldInk,
+  });
+
+  final Color blue;
+  final Color blueInk;
+  final Color blueSurface;
+  final Color band;
+  final Color bandInk;
+  final Color gold;
+  final Color goldInk;
+
+  static const light = LearnerAccents._(
+    blue: Color(0xff2e5bff),
+    blueInk: Color(0xff1b3ed6),
+    blueSurface: Color(0xffe9eeff),
+    band: Color(0xff1b3ed6),
+    bandInk: Color(0xffffffff),
+    gold: Color(0xffffb020),
+    goldInk: Color(0xff4a3200),
+  );
+
+  static const dark = LearnerAccents._(
+    blue: Color(0xff45a3f0),
+    blueInk: Color(0xffe8f1fb),
+    blueSurface: Color(0xff16324f),
+    band: Color(0xff17324e),
+    bandInk: Color(0xffe8f1fb),
+    gold: Color(0xffffcf4d),
+    goldInk: Color(0xff3a2a00),
+  );
+
+  static LearnerAccents of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+}

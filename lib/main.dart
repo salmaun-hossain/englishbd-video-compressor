@@ -571,8 +571,11 @@ class _VideoCompressorState extends State<VideoCompressor> {
 
   List<Widget> studioHome(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
+    final dark = colors.brightness == Brightness.dark;
     return [
       _StudioPanel(
+        background: accents.band,
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,16 +592,37 @@ class _VideoCompressorState extends State<VideoCompressor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'Compress a video',
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: accents.bandInk,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Reduce file size on your device.',
-                    style: TextStyle(color: colors.onSurfaceVariant),
+                    style: TextStyle(color: accents.bandInk),
                   ),
-                  action('Select videos', () => open('selection')),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    child: SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: () => open('selection'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: dark
+                              ? colors.primary
+                              : colors.primaryContainer,
+                          foregroundColor: dark
+                              ? colors.onPrimary
+                              : colors.onPrimaryContainer,
+                        ),
+                        child: const Text('Select videos'),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -638,6 +662,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
 
   List<Widget> studioCompression(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
     const presets = [
       ('Smaller file', '480p · Smaller uploads', Icons.compress, '18.6 MB'),
       ('Balanced', '720p · Everyday sharing', Icons.tune, '26.8 MB'),
@@ -662,9 +687,9 @@ class _VideoCompressorState extends State<VideoCompressor> {
             duration: _motionTime(context, 200),
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              color: preset == name ? colors.primaryContainer : colors.surface,
+              color: preset == name ? accents.blueSurface : colors.surface,
               border: Border.all(
-                color: preset == name ? colors.primary : colors.outlineVariant,
+                color: preset == name ? accents.blue : colors.outlineVariant,
               ),
               borderRadius: BorderRadius.circular(16),
             ),
@@ -673,7 +698,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
               child: Semantics(
                 selected: preset == name,
                 child: ListTile(
-                  leading: Icon(icon, color: colors.primary),
+                  leading: Icon(icon, color: accents.blue),
                   title: Text(
                     name,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -683,7 +708,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
                     preset == name
                         ? Icons.check_circle
                         : Icons.radio_button_unchecked,
-                    color: colors.primary,
+                    color: accents.blueInk,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -702,7 +727,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
             'Estimated output  ·  $estimate',
             key: ValueKey(estimate),
             style: TextStyle(
-              color: colors.primary,
+              color: accents.blueInk,
               fontWeight: FontWeight.w800,
             ),
           ),

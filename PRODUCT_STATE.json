@@ -11,8 +11,12 @@
   "widgetTestsPassed": 3,
   "designPalette": {
     "name": "EnglishBD shared Theme A",
-    "sourceBlob": "8511b25667018271c21526b1767c9d38047b9a95"
+    "sourceBlob": "8511b25667018271c21526b1767c9d38047b9a95",
+    "learnerAccentBlobs": [
+      "6d349b53c9aceb1eb2b653491c216bf6bb6b3dd8",
+      "75f1cd7f2b1df193694c266914442797862067ed"
+    ]
   },
-  "reviewVersion": 2,
-  "motionPreview": "design/review/v2/motion-preview.mp4"
+  "reviewVersion": 3,
+  "motionPreview": "design/review/v3/motion-preview.mp4"
 }

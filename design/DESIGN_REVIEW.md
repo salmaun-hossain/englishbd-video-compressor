@@ -10,6 +10,13 @@ All concepts use the shared EnglishBD Theme A palette, with a warm cream canvas 
 
 **Recommendation · Concept A.** Selecting a clip is the most prominent action. Presets come before technical controls, and the sample result presents the original and compressed sizes before Save or Share.
 
+## Concept A · blue, teal and gold
+
+Version 3 carries the EnglishBD learner app’s blue and gold into Video Compressor. The blue media card anchors Home. Blue identifies the selected preset and encoding progress. Gold highlights the sample file-size savings. Teal still identifies the main commands. Light and dark modes each use the corresponding learner accents.
+
+- [15 Android screens with the expanded palette](review/v3/overview.png)
+- [Android motion recording with the expanded palette](review/v3/motion-preview.mp4)
+
 ## Concept A · revised media and motion
 
 The revised Home leads with a sample clip and a primary action. The compression screen displays output estimates alongside three presets, with its main action pinned at the bottom. Processing animates a sample progress ring. Results animate the original and compressed size bars. Screen changes use short fades and small vertical transitions. These transitions respect Android’s reduced-motion setting.
