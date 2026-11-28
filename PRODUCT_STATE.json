@@ -45,7 +45,8 @@
   "playConsole": {
     "appId": "4973532080357757213",
     "dashboard": "https://play.google.com/console/u/0/developers/7289054125272371933/app/4973532080357757213/app-dashboard",
-    "status": "DRAFT"
+    "status": "DRAFT",
+    "production": "AAB_ACCEPTED_DRAFT_SAVED"
   },
   "releaseArtifact": {
     "path": "build/play-upload/video-compressor-1.0.0.aab",
