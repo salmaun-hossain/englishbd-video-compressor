@@ -41,5 +41,15 @@
     ]
   },
   "release": "NO_GO_PENDING_RELEASE_VALIDATION",
-  "publicationUrl": null
+  "publicationUrl": null,
+  "playConsole": {
+    "appId": "4973532080357757213",
+    "dashboard": "https://play.google.com/console/u/0/developers/7289054125272371933/app/4973532080357757213/app-dashboard",
+    "status": "DRAFT"
+  },
+  "releaseArtifact": {
+    "path": "build/play-upload/video-compressor-1.0.0.aab",
+    "sha256": "3134e54cae647a1a9f9248ec6e843c27d0df59ba99a97a88556c6b16aa5aec23",
+    "signed": true
+  }
 }
