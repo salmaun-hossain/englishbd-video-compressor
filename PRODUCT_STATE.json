@@ -8,5 +8,9 @@
   "androidApi": 36,
   "reviewScreens": 15,
   "conceptScreens": 18,
-  "widgetTestsPassed": 2
+  "widgetTestsPassed": 2,
+  "designPalette": {
+    "name": "EnglishBD shared Theme A",
+    "sourceBlob": "8511b25667018271c21526b1767c9d38047b9a95"
+  }
 }

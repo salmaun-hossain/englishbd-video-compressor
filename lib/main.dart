@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'englishbd_colors.dart';
+
 void main() {
   final route = ui.PlatformDispatcher.instance.defaultRouteName;
   final segments = Uri.tryParse(route)?.pathSegments ?? [];
@@ -37,12 +39,6 @@ class _VideoCompressorState extends State<VideoCompressor> {
   final selected = <String>{'Coast walk.mp4'};
   final outputOptions = <String, String>{};
   RangeValues trim = const RangeValues(8, 34);
-  late final Color accent = switch (widget.concept) {
-    'b' => const Color(0xffc9e868),
-    'c' => const Color(0xffbb5a37),
-    _ => const Color(0xff405bd2),
-  };
-
   void open(String target) => setState(() => screen = target);
 
   @override
@@ -56,16 +52,39 @@ class _VideoCompressorState extends State<VideoCompressor> {
 
   ThemeData makeTheme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final background = dark ? const Color(0xff151822) : const Color(0xfff7f7f2);
+    final palette = dark ? EnglishBdColors.dark : EnglishBdColors.light;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: palette.primary,
+          brightness: brightness,
+        ).copyWith(
+          primary: palette.primary,
+          onPrimary: palette.onPrimary,
+          primaryContainer: palette.accent,
+          onPrimaryContainer: palette.onAccent,
+          secondary: palette.onSecondary,
+          onSecondary: palette.card,
+          secondaryContainer: palette.secondary,
+          onSecondaryContainer: palette.onSecondary,
+          surface: palette.card,
+          onSurface: palette.ink,
+          onSurfaceVariant: Color.lerp(palette.onMuted, palette.ink, .22),
+          surfaceContainer: palette.muted,
+          surfaceContainerHigh: palette.secondary,
+          outlineVariant: palette.border,
+          error: palette.error,
+          onError: dark ? palette.canvas : palette.onError,
+        );
     return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: accent,
-        brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: palette.canvas,
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: palette.card,
+        indicatorColor: palette.accent,
       ),
-      scaffoldBackgroundColor: background,
       useMaterial3: true,
       appBarTheme: AppBarTheme(
-        backgroundColor: background,
+        backgroundColor: palette.canvas,
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: dark
             ? SystemUiOverlayStyle.light

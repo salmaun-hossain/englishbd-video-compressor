@@ -10,4 +10,4 @@ The founder designated Work Hours Tracker as the reference after confirming Phot
 | Shift tracking, jobs, wage calculations, work database and store art | Product-specific to the reference. |
 | Video selection, preview, trim, compression, progress, queue and result states | New product-specific modules. The current prototype renders sample data for founder review. |
 
-The prototype has its own visual identity, as requested by the founder. Its colors, layouts and screenshots derive from this project. The Work Hours Tracker reference commit is retained for technical review.
+The prototype has a Video Compressor-specific layout. All three concepts use the shared EnglishBD Theme A colors, sourced from [the brand palette](https://github.com/salmaun-hossain/englishbd/blob/main/packages/design-tokens/src/tokens.css) (blob `8511b25667018271c21526b1767c9d38047b9a95`). The Flutter theme maps the source OKLCH values to 8-bit sRGB, with gamut clipping where needed. Secondary text is blended slightly toward the foreground for readability, and filled error controls use dark ink in dark mode.
