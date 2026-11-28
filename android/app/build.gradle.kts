@@ -29,11 +29,29 @@ android {
         versionName = flutter.versionName
     }
 
+    val uploadStore = providers.environmentVariable("VC_UPLOAD_KEYSTORE").orNull
+    val uploadAlias = providers.environmentVariable("VC_UPLOAD_KEY_ALIAS").orNull
+    val uploadStorePassword = providers.environmentVariable("VC_UPLOAD_STORE_PASSWORD").orNull
+    val uploadKeyPassword = providers.environmentVariable("VC_UPLOAD_KEY_PASSWORD").orNull
+    val uploadSigning = if (
+        !uploadStore.isNullOrBlank() && !uploadAlias.isNullOrBlank() &&
+        !uploadStorePassword.isNullOrBlank() && !uploadKeyPassword.isNullOrBlank()
+    ) {
+        signingConfigs.create("videoCompressorUpload") {
+            storeFile = file(uploadStore)
+            keyAlias = uploadAlias
+            storePassword = uploadStorePassword
+            keyPassword = uploadKeyPassword
+        }
+    } else null
+
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = uploadSigning
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-7179434912496551~3430403029"
         }
     }
 }
@@ -46,4 +64,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.media3:media3-transformer:1.11.1")
+    implementation("androidx.media3:media3-effect:1.11.1")
+    implementation("androidx.core:core-ktx:1.16.0")
 }

@@ -1,17 +1,21 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'englishbd_colors.dart';
+import 'monetization/video_ads.dart';
 
 part 'studio_preview.dart';
+part 'media_workflow.dart';
 
 void main() {
   final route = ui.PlatformDispatcher.instance.defaultRouteName;
   final segments = Uri.tryParse(route)?.pathSegments ?? [];
   runApp(
     VideoCompressor(
+      previewMode: segments.isNotEmpty,
       initialScreen: segments.length > 1 ? segments[1] : 'home',
       concept: segments.isEmpty ? 'a' : segments.first,
     ),
@@ -23,15 +27,28 @@ class VideoCompressor extends StatefulWidget {
     super.key,
     this.initialScreen = 'home',
     this.concept = 'a',
+    this.previewMode = true,
   });
   final String initialScreen;
   final String concept;
+  final bool previewMode;
 
   @override
   State<VideoCompressor> createState() => _VideoCompressorState();
 }
 
 class _VideoCompressorState extends State<VideoCompressor> {
+  final rootMessenger = GlobalKey<ScaffoldMessengerState>();
+  List<_DeviceClip> deviceClips = [];
+  final currentDeviceExports = <_DeviceExport>[];
+  final deviceHistory = <_DeviceExport>[];
+  bool pickingDevice = false;
+  bool deviceBusy = false;
+  bool deviceCancelled = false;
+  int? deviceProgress;
+  int deviceJobIndex = 0;
+  String? deviceMessage;
+  RangeValues? deviceTrim;
   late String screen = widget.initialScreen;
   late ThemeMode mode = screen == 'dark' || widget.concept == 'b'
       ? ThemeMode.dark
@@ -85,7 +102,63 @@ class _VideoCompressorState extends State<VideoCompressor> {
   });
 
   @override
+  void initState() {
+    super.initState();
+    if (!widget.previewMode) unawaited(loadDeviceHistory());
+  }
+
+  Future<void> loadDeviceHistory() async {
+    try {
+      final records = await _media.invokeListMethod<Map<Object?, Object?>>(
+        'history',
+      );
+      if (!mounted || records == null) return;
+      setState(() {
+        deviceHistory
+          ..clear()
+          ..addAll(records.map(_DeviceExport.fromHistory));
+      });
+    } on PlatformException {
+      // The rest of the application works even if local history cannot be read.
+    }
+  }
+
+  Future<void> deleteDeviceExport(_DeviceExport export) async {
+    try {
+      final deleted = await _media.invokeMethod<bool>('delete', {
+        'id': export.id,
+      });
+      if (!mounted || deleted != true) return;
+      setState(() {
+        deviceHistory.removeWhere((item) => item.id == export.id);
+        currentDeviceExports.removeWhere((item) => item.id == export.id);
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        notifyDevice(error.message ?? 'The local export could not be removed.');
+      }
+    }
+  }
+
+  Future<void> playDeviceVideo(
+    _DeviceExport export, {
+    bool original = false,
+  }) async {
+    try {
+      await _media.invokeMethod<void>(
+        'play',
+        original ? {'uri': export.clip.uri} : {'id': export.id},
+      );
+    } on PlatformException catch (error) {
+      if (mounted) {
+        notifyDevice(error.message ?? 'The video could not be opened.');
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
+    scaffoldMessengerKey: rootMessenger,
     debugShowCheckedModeBanner: false,
     themeMode: mode,
     theme: makeTheme(Brightness.light),
@@ -168,7 +241,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: root
+        leading: root || (!widget.previewMode && deviceBusy)
             ? null
             : IconButton(
                 tooltip: 'Back',
@@ -227,7 +300,9 @@ class _VideoCompressorState extends State<VideoCompressor> {
                 ),
                 children: [
                   Text(
-                    'Design preview • Sample data',
+                    widget.previewMode
+                        ? 'Design preview • Sample data'
+                        : 'On-device video tools',
                     style: TextStyle(
                       color: colors.primary,
                       fontSize: 12,
@@ -258,7 +333,14 @@ class _VideoCompressorState extends State<VideoCompressor> {
               child: SafeArea(
                 top: false,
                 minimum: const EdgeInsets.fromLTRB(24, 0, 24, 5),
-                child: action('Compress video', () => startEncoding()),
+                child: action(
+                  'Compress video',
+                  widget.previewMode
+                      ? () => startEncoding()
+                      : deviceClips.isEmpty
+                      ? null
+                      : encodeDeviceVideos,
+                ),
               ),
             )
           : root
@@ -287,6 +369,524 @@ class _VideoCompressorState extends State<VideoCompressor> {
             )
           : null,
     );
+  }
+
+  Future<void> pickDeviceVideos({bool append = false}) async {
+    if (pickingDevice) return;
+    setState(() => pickingDevice = true);
+    try {
+      final result = await _media.invokeListMethod<Map<Object?, Object?>>(
+        'pick',
+      );
+      if (!mounted || result == null || result.isEmpty) return;
+      setState(() {
+        final clips = {
+          if (append)
+            for (final clip in deviceClips) clip.uri: clip,
+          for (final data in result)
+            (data['uri']! as String): _DeviceClip.fromMap(data),
+        };
+        deviceClips = clips.values.toList(growable: false);
+        deviceTrim = null;
+        deviceMessage = null;
+        screen = deviceClips.length == 1 ? 'compression' : 'batch';
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() {
+          deviceMessage = error.message;
+          screen = 'error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => pickingDevice = false);
+    }
+  }
+
+  int get deviceHeight => int.parse(
+    outputOptions['Resolution']?.replaceFirst('p', '') ??
+        (preset == 'Smaller file'
+            ? '480'
+            : preset == 'Higher quality'
+            ? '1080'
+            : '720'),
+  );
+
+  int deviceBitrateFor(_DeviceClip clip) {
+    final (limit, ratio) = switch (preset) {
+      'Smaller file' => (850000, .44),
+      'Higher quality' => (4000000, .82),
+      _ => (1900000, .62),
+    };
+    if (clip.bytes <= 0) return limit;
+    final audioAllowance = keepAudio && clip.hasAudio ? 128000 : 0;
+    final sourceBitrate = 8000 * clip.bytes / clip.durationMs;
+    return (sourceBitrate * ratio - audioAllowance).round().clamp(
+      100000,
+      limit,
+    );
+  }
+
+  Future<void> encodeDeviceVideos() async {
+    if (deviceBusy || deviceClips.isEmpty) return;
+    final clips = List<_DeviceClip>.of(deviceClips);
+    final trimRange = clips.length == 1 ? deviceTrim : null;
+    setState(() {
+      deviceBusy = true;
+      deviceCancelled = false;
+      deviceProgress = null;
+      deviceJobIndex = 0;
+      currentDeviceExports.clear();
+      screen = 'processing';
+    });
+    final timer = Timer.periodic(const Duration(milliseconds: 250), (_) async {
+      try {
+        final percent = await _media.invokeMethod<int>('progress');
+        if (mounted && deviceBusy) setState(() => deviceProgress = percent);
+      } on PlatformException {
+        // The encoder can end while a final progress request is in flight.
+      }
+    });
+    try {
+      for (final (index, clip) in clips.indexed) {
+        if (deviceCancelled) break;
+        if (mounted) {
+          setState(() {
+            deviceJobIndex = index;
+            deviceProgress = null;
+          });
+        }
+        final data = await _media.invokeMapMethod<String, Object>('encode', {
+          'uri': clip.uri,
+          'height': deviceHeight,
+          'bitrate': deviceBitrateFor(clip),
+          'sizePriority': preset == 'Smaller file',
+          'name': clip.name,
+          'inputBytes': clip.bytes,
+          'durationMs': clip.durationMs,
+          'width': clip.width,
+          'sourceHeight': clip.height,
+          'keepAudio': keepAudio,
+          'hevc': outputOptions['Codec'] == 'HEVC',
+          'fps': int.tryParse(
+            outputOptions['Frame rate']?.split(' ').first ?? '',
+          ),
+          if (trimRange != null) 'startMs': trimRange.start.round(),
+          if (trimRange != null) 'endMs': trimRange.end.round(),
+        });
+        if (!mounted || data == null) return;
+        final output = _DeviceExport(
+          clip,
+          data['id']! as String,
+          data['bytes']! as int,
+        );
+        currentDeviceExports.add(output);
+        deviceHistory.insert(0, output);
+      }
+      if (mounted && !deviceCancelled) open('result');
+    } on PlatformException catch (error) {
+      if (mounted && !deviceCancelled) {
+        setState(() {
+          deviceMessage = error.message;
+          screen = currentDeviceExports.isEmpty ? 'error' : 'result';
+        });
+      }
+    } finally {
+      timer.cancel();
+      if (mounted) {
+        setState(() {
+          deviceBusy = false;
+          if (deviceCancelled) {
+            screen = clips.length > 1 ? 'batch' : 'compression';
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> exportDeviceVideo(
+    _DeviceExport export, {
+    required bool share,
+  }) async {
+    try {
+      final saved = await _media.invokeMethod<Object>(
+        share ? 'share' : 'save',
+        {'id': export.id, 'name': export.name},
+      );
+      if (!share && saved == true && mounted) {
+        notifyDevice('Compressed video saved.');
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        notifyDevice(error.message ?? 'The video could not be exported.');
+      }
+    }
+  }
+
+  void notifyDevice(String text) =>
+      rootMessenger.currentState?.showSnackBar(SnackBar(content: Text(text)));
+
+  Widget deviceClipRow(_DeviceClip clip, {Widget? trailing}) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: clip.thumbnail == null
+        ? const Icon(Icons.video_file_outlined)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Image.memory(
+              clip.thumbnail!,
+              width: 56,
+              height: 43,
+              fit: BoxFit.cover,
+            ),
+          ),
+    title: Text(clip.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(clip.details),
+    trailing: trailing,
+  );
+
+  List<Widget> deviceContent(BuildContext context) {
+    final clip = deviceClips.firstOrNull;
+    final accents = LearnerAccents.of(context);
+    switch (screen) {
+      case 'home':
+      case 'dark':
+      case 'selection':
+        return [
+          _StudioPanel(
+            background: accents.band,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(
+                  Icons.video_file_outlined,
+                  size: 71,
+                  color: accents.bandInk,
+                ),
+                const SizedBox(height: 13),
+                Text(
+                  'Choose one or more videos to compress on this device.',
+                  style: TextStyle(color: accents.bandInk),
+                  textAlign: TextAlign.center,
+                ),
+                action(
+                  'Select videos',
+                  pickingDevice ? null : () => pickDeviceVideos(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _StudioPanel(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: row(
+              'History',
+              'Exports saved in the app',
+              Icons.history,
+              'history',
+            ),
+          ),
+          const VideoBanner(history: false),
+        ];
+      case 'compression':
+        if (clip == null) {
+          return [action('Select videos', () => pickDeviceVideos())];
+        }
+        return [
+          _StudioPanel(child: deviceClipRow(clip)),
+          const SizedBox(height: 14),
+          for (final (name, note) in [
+            ('Smaller file', '480p · Smaller uploads'),
+            ('Balanced', '720p · Everyday sharing'),
+            ('Higher quality', '1080p · Finer detail'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _StudioPanel(
+                background: preset == name ? accents.blueSurface : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  selected: preset == name,
+                  title: Text(name),
+                  subtitle: Text(note),
+                  trailing: Icon(
+                    preset == name
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                  ),
+                  onTap: () => setState(() {
+                    preset = name;
+                    outputOptions.remove('Resolution');
+                  }),
+                ),
+              ),
+            ),
+          row(
+            'Advanced settings',
+            'Resolution, codec and audio',
+            Icons.settings_outlined,
+            'advanced',
+          ),
+          row(
+            'Trim video',
+            'Choose the start and end',
+            Icons.content_cut,
+            'trim',
+          ),
+        ];
+      case 'advanced':
+        return [
+          if (clip != null) _StudioPanel(child: deviceClipRow(clip)),
+          const SizedBox(height: 13),
+          _StudioPanel(
+            child: Column(
+              children: [
+                option('Resolution', [
+                  '${deviceHeight}p',
+                  ...[
+                    '480p',
+                    '720p',
+                    '1080p',
+                  ].where((item) => item != '${deviceHeight}p'),
+                ]),
+                option('Codec', ['H.264', 'HEVC']),
+                option('Frame rate', ['Original', '30 fps', '24 fps']),
+                SwitchListTile(
+                  title: const Text('Keep original audio'),
+                  value: keepAudio,
+                  onChanged: (value) => setState(() => keepAudio = value),
+                ),
+              ],
+            ),
+          ),
+          action('Done', () => open('compression')),
+        ];
+      case 'trim':
+        if (clip == null) {
+          return [action('Select videos', () => pickDeviceVideos())];
+        }
+        final range = deviceTrim ?? RangeValues(0, clip.durationMs.toDouble());
+        return [
+          _StudioPanel(child: deviceClipRow(clip)),
+          const SizedBox(height: 14),
+          _StudioPanel(
+            child: Column(
+              children: [
+                _StudioHeading(
+                  'Trim range',
+                  detail: _mediaTime((range.end - range.start).round()),
+                ),
+                RangeSlider(
+                  values: range,
+                  max: clip.durationMs.toDouble(),
+                  labels: RangeLabels(
+                    _mediaTime(range.start.round()),
+                    _mediaTime(range.end.round()),
+                  ),
+                  onChanged: (value) => setState(() => deviceTrim = value),
+                ),
+                Text(
+                  '${_mediaTime(range.start.round())} – ${_mediaTime(range.end.round())}',
+                ),
+              ],
+            ),
+          ),
+          action(
+            'Apply trim',
+            range.end.round() <= range.start.round()
+                ? null
+                : () => open('compression'),
+          ),
+        ];
+      case 'batch':
+        return [
+          _StudioHeading('Queue', detail: '${deviceClips.length} videos'),
+          for (final item in deviceClips)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: _StudioPanel(
+                child: deviceClipRow(
+                  item,
+                  trailing: IconButton(
+                    tooltip: 'Remove ${item.name}',
+                    onPressed: () => setState(
+                      () => deviceClips = deviceClips
+                          .where((video) => video.uri != item.uri)
+                          .toList(),
+                    ),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ),
+            ),
+          TextButton.icon(
+            onPressed: pickingDevice
+                ? null
+                : () => pickDeviceVideos(append: true),
+            icon: const Icon(Icons.add),
+            label: const Text('Add videos'),
+          ),
+          action(
+            'Compress batch',
+            deviceClips.isEmpty ? null : encodeDeviceVideos,
+          ),
+        ];
+      case 'processing':
+        return [
+          _StudioPanel(
+            background: accents.blueSurface,
+            child: Column(
+              children: [
+                CircularProgressIndicator(
+                  value: deviceProgress == null ? null : deviceProgress! / 100,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  deviceProgress == null
+                      ? 'Preparing video'
+                      : '$deviceProgress%',
+                ),
+                if (deviceClips.isNotEmpty)
+                  Text('${deviceJobIndex + 1} of ${deviceClips.length}'),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: deviceCancelled
+                ? null
+                : () {
+                    setState(() => deviceCancelled = true);
+                    unawaited(_media.invokeMethod<void>('cancel'));
+                  },
+            child: const Text('Cancel'),
+          ),
+        ];
+      case 'result':
+      case 'compare':
+        return [
+          if (deviceMessage != null) intro(deviceMessage!),
+          for (final item in currentDeviceExports)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _StudioPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _StudioHeading(item.name),
+                    const SizedBox(height: 8),
+                    Text('Original  ${_fileSize(item.clip.bytes)}'),
+                    Text('Compressed  ${_fileSize(item.bytes)}'),
+                    if (item.clip.bytes > item.bytes)
+                      Text(
+                        '${_fileSize(item.clip.bytes - item.bytes)} saved',
+                        style: TextStyle(
+                          color: accents.blueInk,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    if (item.clip.bytes > 0 && item.clip.bytes <= item.bytes)
+                      const Text(
+                        'This output is not smaller than the original.',
+                      ),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () =>
+                              exportDeviceVideo(item, share: false),
+                          icon: const Icon(Icons.save_alt),
+                          label: const Text('Save video'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => exportDeviceVideo(item, share: true),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('Share'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => playDeviceVideo(item),
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Play compressed'),
+                        ),
+                        if (item.clip.uri.isNotEmpty)
+                          TextButton(
+                            onPressed: () =>
+                                playDeviceVideo(item, original: true),
+                            child: const Text('Play original'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          action(
+            'Compress another video',
+            pickingDevice ? null : () => pickDeviceVideos(),
+          ),
+        ];
+      case 'history':
+      case 'empty':
+        return [
+          if (deviceHistory.isEmpty)
+            intro('Your completed exports will appear here.'),
+          for (final item in deviceHistory)
+            ListTile(
+              leading: const Icon(Icons.video_file_outlined),
+              title: Text(item.name),
+              subtitle: Text(_fileSize(item.bytes)),
+              trailing: IconButton(
+                tooltip: 'Delete ${item.name} from history',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialog) => AlertDialog(
+                      title: const Text('Delete local export?'),
+                      content: Text(item.name),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && mounted) {
+                    await deleteDeviceExport(item);
+                  }
+                },
+              ),
+              onTap: () => setState(() {
+                currentDeviceExports
+                  ..clear()
+                  ..add(item);
+                deviceMessage = null;
+                screen = 'result';
+              }),
+            ),
+          const VideoBanner(history: true),
+        ];
+      case 'error':
+        return [
+          intro(deviceMessage ?? 'The selected video could not be processed.'),
+          action(
+            'Choose another video',
+            pickingDevice ? null : () => pickDeviceVideos(),
+          ),
+        ];
+      case 'settings':
+        return [...studioSettings(context), const VideoAdPrivacy()];
+      default:
+        return studioScreen(context) ?? [];
+    }
   }
 
   List<Widget>? studioScreen(BuildContext context) => switch (screen) {
@@ -722,6 +1322,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
   }
 
   List<Widget> content(BuildContext context) {
+    if (!widget.previewMode) return deviceContent(context);
     if (studio) {
       final page = studioScreen(context);
       if (page != null) return page;

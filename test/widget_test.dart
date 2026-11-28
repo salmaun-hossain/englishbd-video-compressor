@@ -1,5 +1,4 @@
-import 'dart:ui' show Size;
-
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText, SizedBox;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -103,4 +102,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Compressed sample'), findsOneWidget);
   });
+  testWidgets(
+    'Device mode selects a real clip and shows returned byte counts',
+    (tester) async {
+      const channel = MethodChannel('englishbd.video_compressor/media');
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'history' => <Object>[],
+          'pick' => [
+            {
+              'uri': 'content://test/video',
+              'name': 'phone-recording.mp4',
+              'bytes': 1600000,
+              'durationMs': 5000,
+              'width': 1280,
+              'height': 720,
+            },
+          ],
+          'encode' => {'id': 'demo-export.mp4', 'bytes': 620000},
+          _ => null,
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(const VideoCompressor(previewMode: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select videos'));
+      await tester.pumpAndSettle();
+      expect(find.text('phone-recording.mp4'), findsOneWidget);
+      await tester.tap(find.text('Compress video'));
+      await tester.pumpAndSettle();
+      expect(find.text('Original  1.6 MB'), findsOneWidget);
+      expect(find.text('Compressed  620.0 KB'), findsOneWidget);
+      final encode = calls.singleWhere((call) => call.method == 'encode');
+      expect(encode.arguments['uri'], 'content://test/video');
+      expect(encode.arguments['inputBytes'], 1600000);
+    },
+  );
 }

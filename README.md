@@ -1,6 +1,6 @@
 # Video Compressor · APP-003
 
-Android Flutter design prototype for EnglishBD. The preview shows sample clips and UI states. It uses package `com.englishbd.videocompressor`.
+EnglishBD’s Android Video Compressor. The normal launcher accepts device videos through Android's system picker and uses the native Media3 encoder. The debug review routes retain the interactive V4 design prototype.
 
 ```sh
 flutter pub get
@@ -9,4 +9,6 @@ flutter test
 flutter run
 ```
 
-See [reference architecture](docs/REFERENCE_REUSE.md) and [design review](design/DESIGN_REVIEW.md).
+On Android, select a video, choose a preset, and export to an Android destination. Use `flutter run --dart-define=VC_TEST_ADS=true` to exercise Google’s official test banners.
+
+See the [design review](design/DESIGN_REVIEW.md), [reference architecture](docs/REFERENCE_REUSE.md), [media workflow](docs/MEDIA_ARCHITECTURE.md), [AdMob configuration](docs/ADMOB_CONFIGURATION.md), and [project status](PROJECT_STATUS.md).

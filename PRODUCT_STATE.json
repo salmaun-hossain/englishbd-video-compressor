@@ -3,12 +3,12 @@
   "name": "Video Compressor",
   "packageId": "com.englishbd.videocompressor",
   "referenceCommit": "4288c869a01d48fa695c1877fa7e4699e180d01c",
-  "status": "DESIGN_APPROVAL_REQUIRED",
+  "status": "NATIVE_ALPHA_VERIFIED",
   "recommendedConcept": "A",
   "androidApi": 36,
   "reviewScreens": 15,
   "conceptScreens": 18,
-  "widgetTestsPassed": 5,
+  "widgetTestsPassed": 6,
   "designPalette": {
     "name": "EnglishBD shared Theme A",
     "sourceBlob": "8511b25667018271c21526b1767c9d38047b9a95",
@@ -18,5 +18,28 @@
     ]
   },
   "reviewVersion": 4,
-  "motionPreview": "design/review/v4/motion-preview.mp4"
+  "motionPreview": "design/review/v4/motion-preview.mp4",
+  "designApproval": "FOUNDER_APPROVED_V4",
+  "nativeMedia": {
+    "engine": "AndroidX Media3 Transformer 1.11.1",
+    "offlineInputBytes": 3750383,
+    "offlineOutputBytes": 978547,
+    "savedToAndroidDownloads": true,
+    "decodedSavedMp4": true,
+    "historySurvivedRestart": true
+  },
+  "admob": {
+    "appId": "ca-app-pub-7179434912496551~3430403029",
+    "unitsProvisioned": 7,
+    "integratedFormats": [
+      "adaptive banner"
+    ],
+    "readiness": "REQUIRES_REVIEW_UNLISTED",
+    "androidOfficialTestBannersVisible": [
+      "Home",
+      "History"
+    ]
+  },
+  "release": "NO_GO_PENDING_RELEASE_VALIDATION",
+  "publicationUrl": null
 }
