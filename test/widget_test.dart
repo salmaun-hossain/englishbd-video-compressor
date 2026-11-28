@@ -55,4 +55,15 @@ void main() {
       }
     }
   });
+  testWidgets('Processing preview animates from zero to the sample progress', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const VideoCompressor(initialScreen: 'processing'));
+    expect(find.text('0%'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('0%'), findsNothing);
+    expect(find.text('62%'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('62%'), findsOneWidget);
+  });
 }

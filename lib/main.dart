@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'englishbd_colors.dart';
 
+part 'studio_preview.dart';
+
 void main() {
   final route = ui.PlatformDispatcher.instance.defaultRouteName;
   final segments = Uri.tryParse(route)?.pathSegments ?? [];
@@ -39,6 +41,8 @@ class _VideoCompressorState extends State<VideoCompressor> {
   final selected = <String>{'Coast walk.mp4'};
   final outputOptions = <String, String>{};
   RangeValues trim = const RangeValues(8, 34);
+  bool get studio => widget.concept == 'a';
+
   void open(String target) => setState(() => screen = target);
 
   @override
@@ -161,40 +165,64 @@ class _VideoCompressorState extends State<VideoCompressor> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 610),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                padding,
-                compact ? 14 : 24,
-                padding,
-                padding,
+            child: AnimatedSwitcher(
+              duration: _motionTime(context, 250),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: const Offset(0, .025),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
               ),
-              children: [
-                Text(
-                  'Design preview • Sample data',
-                  style: TextStyle(
-                    color: colors.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+              child: ListView(
+                key: ValueKey(screen),
+                padding: EdgeInsets.fromLTRB(
+                  padding,
+                  compact ? 14 : 24,
+                  padding,
+                  padding,
                 ),
-                const SizedBox(height: 11),
-                Text(
-                  titles[screen] ?? 'Video Compressor',
-                  style: TextStyle(
-                    fontSize: compact ? 29 : 34,
-                    height: 1.08,
-                    letterSpacing: -1.1,
-                    fontWeight: FontWeight.w800,
+                children: [
+                  Text(
+                    'Design preview • Sample data',
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                SizedBox(height: compact ? 15 : 23),
-                ...content(context),
-              ],
+                  const SizedBox(height: 11),
+                  Text(
+                    titles[screen] ?? 'Video Compressor',
+                    style: TextStyle(
+                      fontSize: compact ? 29 : 34,
+                      height: 1.08,
+                      letterSpacing: -1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  SizedBox(height: compact ? 15 : 23),
+                  ...content(context),
+                ],
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: root
+      bottomNavigationBar: studio && screen == 'compression'
+          ? Material(
+              color: colors.surface,
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(24, 0, 24, 5),
+                child: action('Compress video', () => open('processing')),
+              ),
+            )
+          : root
           ? NavigationBar(
               selectedIndex: screen == 'settings'
                   ? 2
@@ -235,6 +263,9 @@ class _VideoCompressorState extends State<VideoCompressor> {
           ])
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
+              secondary: studio && item == 'Coast walk.mp4'
+                  ? const SizedBox(width: 63, child: _CoastFrame(height: 46))
+                  : null,
               title: Text(item),
               subtitle: Text(
                 item.startsWith('Coast') ? '1080p · 84.2 MB' : '720p · 36.8 MB',
@@ -253,6 +284,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
           ),
         ];
       case 'compression':
+        if (studio) return studioCompression(context);
         return [
           fileRow('Coast walk.mp4', '1080p · 00:42 · 84.2 MB'),
           const SizedBox(height: 12),
@@ -325,6 +357,18 @@ class _VideoCompressorState extends State<VideoCompressor> {
           action('Compress batch', () => open('processing')),
         ];
       case 'processing':
+        if (studio) {
+          return [
+            const _EncodingPreview(),
+            const SizedBox(height: 12),
+            fileRow('Coast walk.mp4', '1080p · MP4'),
+            action('Preview result', () => open('result')),
+            TextButton(
+              onPressed: () => open('compression'),
+              child: const Text('Cancel'),
+            ),
+          ];
+        }
         return [
           fileRow('Coast walk.mp4', 'Encoding sample · 1 of 1'),
           const SizedBox(height: 36),
@@ -350,7 +394,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
         return [
           preview('Coast walk.mp4'),
           const SizedBox(height: 18),
-          stats(c),
+          if (studio) const _SavingsPreview() else stats(c),
           row(
             'Before & after',
             'Compare sample output',
@@ -382,7 +426,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
         return [
           preview('Sample comparison'),
           const SizedBox(height: 18),
-          stats(c),
+          if (studio) const _SavingsPreview() else stats(c),
           fileRow('Original', '1080p · H.264 · 84.2 MB'),
           fileRow('Compressed', '720p · H.264 · 26.8 MB'),
           action('Back to result', () => open('result')),
@@ -481,6 +525,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
           action('Select a video', () => open('selection')),
         ];
       default:
+        if (studio) return studioHome(context);
         final dashboard = widget.concept == 'b';
         final compact = widget.concept == 'c';
         return [
@@ -522,6 +567,155 @@ class _VideoCompressorState extends State<VideoCompressor> {
           ),
         ];
     }
+  }
+
+  List<Widget> studioHome(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return [
+      _StudioPanel(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _CoastFrame(
+              height: 192,
+              footer: _PreviewLabel(
+                'Sample clip · 00:42',
+                icon: Icons.movie_outlined,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 15, 7, 3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Compress a video',
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Reduce file size on your device.',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                  action('Select videos', () => open('selection')),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      _StudioPanel(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: row(
+          'Batch compression',
+          'Compress multiple clips',
+          Icons.video_library_outlined,
+          'batch',
+        ),
+      ),
+      const SizedBox(height: 20),
+      Text(
+        'Recent result',
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      _StudioPanel(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const SizedBox(width: 49, child: _CoastFrame(height: 43)),
+          title: const Text('Coast walk.mp4'),
+          subtitle: const Text('26.8 MB · Sample result'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => open('result'),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> studioCompression(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    const presets = [
+      ('Smaller file', '480p · Smaller uploads', Icons.compress, '18.6 MB'),
+      ('Balanced', '720p · Everyday sharing', Icons.tune, '26.8 MB'),
+      (
+        'Higher quality',
+        '1080p · Finer detail',
+        Icons.high_quality_outlined,
+        '43.1 MB',
+      ),
+    ];
+    final estimate = presets.firstWhere((item) => item.$1 == preset).$4;
+    return [
+      const _CoastFrame(
+        height: 125,
+        footer: _PreviewLabel('Coast walk.mp4 · 84.2 MB'),
+      ),
+      const SizedBox(height: 14),
+      for (final (name, details, icon, _) in presets)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: AnimatedContainer(
+            duration: _motionTime(context, 200),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: preset == name ? colors.primaryContainer : colors.surface,
+              border: Border.all(
+                color: preset == name ? colors.primary : colors.outlineVariant,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Semantics(
+                selected: preset == name,
+                child: ListTile(
+                  leading: Icon(icon, color: colors.primary),
+                  title: Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(details),
+                  trailing: Icon(
+                    preset == name
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    color: colors.primary,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  onTap: () => setState(() => preset = name),
+                ),
+              ),
+            ),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: AnimatedSwitcher(
+          duration: _motionTime(context, 160),
+          child: Text(
+            'Estimated output  ·  $estimate',
+            key: ValueKey(estimate),
+            style: TextStyle(
+              color: colors.primary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+      row(
+        'Advanced settings',
+        'Resolution, codec and audio',
+        Icons.settings_outlined,
+        'advanced',
+      ),
+      row('Trim video', 'Choose the start and end', Icons.content_cut, 'trim'),
+    ];
   }
 
   void showExportPreview(BuildContext context) {
@@ -575,38 +769,42 @@ class _VideoCompressorState extends State<VideoCompressor> {
     ),
   );
 
-  Widget preview(String label) => Builder(
-    builder: (context) {
-      final c = Theme.of(context).colorScheme;
-      return Container(
-        height: widget.concept == 'c' ? 122 : 159,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: c.primaryContainer,
-          borderRadius: BorderRadius.circular(widget.concept == 'c' ? 9 : 18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: CustomPaint(
-                size: const Size(double.infinity, 40),
-                painter: FramePainter(c.primary),
+  Widget preview(String label) => studio
+      ? _CoastFrame(footer: _PreviewLabel(label, icon: Icons.movie_outlined))
+      : Builder(
+          builder: (context) {
+            final c = Theme.of(context).colorScheme;
+            return Container(
+              height: widget.concept == 'c' ? 122 : 159,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: c.primaryContainer,
+                borderRadius: BorderRadius.circular(
+                  widget.concept == 'c' ? 9 : 18,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: c.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: CustomPaint(
+                      size: const Size(double.infinity, 40),
+                      painter: FramePainter(c.primary),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: c.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+            );
+          },
+        );
 
   Widget stats(ColorScheme c) => Container(
     padding: const EdgeInsets.all(17),

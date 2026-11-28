@@ -10,13 +10,24 @@ All concepts use the shared EnglishBD Theme A palette, with a warm cream canvas 
 
 **Recommendation · Concept A.** Selecting a clip is the most prominent action. Presets come before technical controls, and the sample result presents the original and compressed sizes before Save or Share.
 
-## Android previews
+## Concept A · revised media and motion
+
+The revised Home leads with a sample clip and a primary action. The compression screen displays output estimates alongside three presets, with its main action pinned at the bottom. Processing animates a sample progress ring. Results animate the original and compressed size bars. Screen changes use short fades and small vertical transitions. These transitions respect Android’s reduced-motion setting.
+
+- [Revised 15-screen Android overview](review/v2/overview.png)
+- [Android motion recording](review/v2/motion-preview.mp4)
+
+The sample coastal thumbnail was generated with the built-in ImageGen tool and saved to [assets/preview/coast.jpg](../assets/preview/coast.jpg). Prompt:
+
+> Photorealistic-natural original landscape video sample thumbnail. Wide 16:9 aerial cinematic footage still of rugged basalt headlands on a quiet Atlantic coastline, deep teal sea with delicate white surf, wind-brushed green grass, late-afternoon overcast sky, real camera texture. A strong diagonal coast line with distinctive rock formations visible even in a small thumbnail. Natural color and exposure, no people, no text, no logos, no UI, no frame. This will be cropped edge to edge in an Android video compression preview.
+
+## Original concept comparison
 
 - [Three concepts at a glance](concepts/overview.png)
 - [Concept A screens](concepts/concept-a/)
 - [Concept B screens](concepts/concept-b/)
 - [Concept C screens](concepts/concept-c/)
-- [Recommended concept · 15-screen overview](review/overview.png)
+- [Original Concept A · 15-screen overview](review/overview.png)
 - [Original Android screenshots](review/v1/)
 
 The prototype supports interactive navigation, preset selection, trim endpoints and appearance changes. Files, encoding, history and purchases are represented by sample states for design review. The export buttons show a preview message.
