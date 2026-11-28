@@ -1,0 +1,8 @@
+# APP-003 status
+
+- VC-01 completed with the founder-approved Work Hours Tracker reference and the verified development environment.
+- VC-02 created a standalone Flutter Android workspace and documented the reference boundaries.
+- VC-03 reviewed five public competitor listings and implemented three visual directions.
+- VC-04 prototype verification and Android captures in progress.
+- VC-04 completed on the Android API 36 emulator. Captured and visually reviewed 15 recommended-design PNGs and six per concept. Fixed the clipped Advanced frame-rate value and recaptured it. Flutter analysis and two widget tests passed, including 45 concept/screen combinations with enlarged text at 360 logical pixels.
+- VC-05 status is `DESIGN_APPROVAL_REQUIRED`. Concept A is recommended. Sample data powers the preview. Native encoding and publishing are pending founder design approval.

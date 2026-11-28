@@ -1,0 +1,58 @@
+import 'dart:ui' show Size;
+
+import 'package:flutter/widgets.dart' show SizedBox;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:videocompressor/main.dart';
+
+void main() {
+  testWidgets('The preview opens the selection and compression screens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const VideoCompressor());
+    await tester.tap(find.text('Select videos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coast walk.mp4'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compression'), findsOneWidget);
+    expect(find.text('Compress video'), findsOneWidget);
+  });
+  testWidgets('Preview screens render with enlarged text on a compact phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 720);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const screens = [
+      'home',
+      'dark',
+      'selection',
+      'compression',
+      'advanced',
+      'trim',
+      'batch',
+      'processing',
+      'result',
+      'compare',
+      'history',
+      'premium',
+      'settings',
+      'error',
+      'empty',
+    ];
+    for (final concept in ['a', 'b', 'c']) {
+      for (final screen in screens) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          VideoCompressor(initialScreen: screen, concept: concept),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$concept/$screen');
+      }
+    }
+  });
+}

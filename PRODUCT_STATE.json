@@ -1,0 +1,12 @@
+{
+  "product": "APP-003",
+  "name": "Video Compressor",
+  "packageId": "com.englishbd.videocompressor",
+  "referenceCommit": "4288c869a01d48fa695c1877fa7e4699e180d01c",
+  "status": "DESIGN_APPROVAL_REQUIRED",
+  "recommendedConcept": "A",
+  "androidApi": 36,
+  "reviewScreens": 15,
+  "conceptScreens": 18,
+  "widgetTestsPassed": 2
+}
