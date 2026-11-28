@@ -39,11 +39,50 @@ class _VideoCompressorState extends State<VideoCompressor> {
   String preset = 'Balanced';
   bool keepAudio = true;
   final selected = <String>{'Coast walk.mp4'};
+  final queuedClips = <String>{'Coast walk.mp4', 'City dusk.mp4'};
+  String pickerQuery = '';
+  int comparison = 0;
+  _SampleClip get activeClip => _SampleClip.clips.firstWhere(
+    (clip) => selected.contains(clip.name),
+    orElse: () => _SampleClip.coast,
+  );
   final outputOptions = <String, String>{};
+  bool encodingBatch = false;
+  int get presetIndex => switch (preset) {
+    'Smaller file' => 1,
+    'Higher quality' => 3,
+    _ => 2,
+  };
+  Iterable<_SampleClip> get batchClips =>
+      _SampleClip.clips.where((clip) => queuedClips.contains(clip.name));
+  double get sampleOutput => activeClip.sizes[presetIndex];
+  String formatMb(double value) => '${value.toStringAsFixed(1)} MB';
+  double get sampleInput => activeClip.sizes.first;
+  double batchSizeAt(int index) =>
+      batchClips.fold(0.0, (size, clip) => size + clip.sizes[index]);
+
+  void startEncoding({bool batch = false}) {
+    encodingBatch = batch;
+    open('processing');
+  }
+
+  void openHistoryResult(_SampleClip clip) {
+    selected
+      ..clear()
+      ..add(clip.name);
+    preset = 'Balanced';
+    encodingBatch = false;
+    open('result');
+  }
+
   RangeValues trim = const RangeValues(8, 34);
   bool get studio => widget.concept == 'a';
 
-  void open(String target) => setState(() => screen = target);
+  void open(String target) => setState(() {
+    if (target == 'selection') pickerQuery = '';
+    if (target == 'compare') comparison = 0;
+    screen = target;
+  });
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -219,7 +258,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
               child: SafeArea(
                 top: false,
                 minimum: const EdgeInsets.fromLTRB(24, 0, 24, 5),
-                child: action('Compress video', () => open('processing')),
+                child: action('Compress video', () => startEncoding()),
               ),
             )
           : root
@@ -250,7 +289,443 @@ class _VideoCompressorState extends State<VideoCompressor> {
     );
   }
 
+  List<Widget>? studioScreen(BuildContext context) => switch (screen) {
+    'selection' => studioPicker(context),
+    'advanced' => studioAdvanced(context),
+    'trim' => studioTrim(context),
+    'batch' => studioBatch(context),
+    'compare' => studioCompare(context),
+    'history' => studioHistory(context),
+    'premium' => studioPremium(context),
+    'settings' => studioSettings(context),
+    'error' => studioStatus(context, failed: true),
+    'empty' => studioStatus(context, failed: false),
+    _ => null,
+  };
+
+  List<Widget> studioPicker(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
+    return [
+      TextField(
+        onChanged: (value) =>
+            setState(() => pickerQuery = value.trim().toLowerCase()),
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search),
+          labelText: 'Search sample videos',
+          filled: true,
+          fillColor: colors.surface,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+      const SizedBox(height: 16),
+      _StudioHeading('Sample library', detail: '${selected.length} selected'),
+      const SizedBox(height: 8),
+      for (final clip in _SampleClip.clips.where(
+        (clip) => clip.name.toLowerCase().contains(pickerQuery),
+      ))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: _StudioPanel(
+            background: selected.contains(clip.name)
+                ? accents.blueSurface
+                : null,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: _ClipThumbnail(clip: clip),
+              title: Text(
+                clip.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(clip.details),
+              value: selected.contains(clip.name),
+              onChanged: (value) => setState(() {
+                if (value == true) {
+                  selected.add(clip.name);
+                } else {
+                  selected.remove(clip.name);
+                }
+              }),
+            ),
+          ),
+        ),
+      if (!_SampleClip.clips.any(
+        (clip) => clip.name.toLowerCase().contains(pickerQuery),
+      ))
+        intro('No sample videos match that search.'),
+      action(
+        'Continue',
+        selected.isEmpty
+            ? null
+            : () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                if (selected.length > 1) {
+                  queuedClips
+                    ..clear()
+                    ..addAll(selected);
+                }
+                open(selected.length == 1 ? 'compression' : 'batch');
+              },
+      ),
+    ];
+  }
+
+  List<Widget> studioAdvanced(BuildContext context) {
+    return [
+      _StudioPanel(
+        child: _ClipRow(
+          clip: activeClip,
+          detail: 'Input · ${activeClip.details}',
+        ),
+      ),
+      const SizedBox(height: 17),
+      const _StudioHeading('Video output'),
+      const SizedBox(height: 8),
+      _StudioPanel(
+        child: Column(
+          children: [
+            option('Resolution', ['720p', '1080p', '480p']),
+            const Divider(height: 1),
+            option('Codec', ['H.264', 'HEVC']),
+            const Divider(height: 1),
+            option('Frame rate', ['Original', '30 fps', '24 fps']),
+          ],
+        ),
+      ),
+      const SizedBox(height: 17),
+      const _StudioHeading('Audio'),
+      const SizedBox(height: 8),
+      _StudioPanel(
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Keep original audio'),
+          secondary: Icon(
+            keepAudio ? Icons.volume_up_outlined : Icons.volume_off_outlined,
+          ),
+          value: keepAudio,
+          onChanged: (value) => setState(() => keepAudio = value),
+        ),
+      ),
+      action('Done', () => open('compression')),
+    ];
+  }
+
+  List<Widget> studioTrim(BuildContext context) {
+    final accents = LearnerAccents.of(context);
+    final duration = (trim.end - trim.start).round();
+    return [
+      _ClipHero(clip: activeClip, caption: activeClip.name, height: 184),
+      const SizedBox(height: 16),
+      _StudioHeading('Trim range', detail: '${duration}s selected'),
+      const SizedBox(height: 8),
+      _StudioPanel(
+        child: Column(
+          children: [
+            _Timeline(clip: activeClip, selection: trim),
+            RangeSlider(
+              values: trim,
+              max: 42,
+              divisions: 42,
+              activeColor: accents.blue,
+              labels: RangeLabels(
+                '${trim.start.round()} s',
+                '${trim.end.round()} s',
+              ),
+              onChanged: (value) => setState(() => trim = value),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _TrimTime('Start', trim.start.round()),
+                _TrimTime('End', trim.end.round()),
+              ],
+            ),
+          ],
+        ),
+      ),
+      action('Apply trim', duration == 0 ? null : () => open('compression')),
+    ];
+  }
+
+  List<Widget> studioBatch(BuildContext context) {
+    final clips = batchClips.toList();
+    return [
+      _StudioHeading(
+        'Queue',
+        detail: '${clips.length} ${clips.length == 1 ? 'video' : 'videos'}',
+      ),
+      const SizedBox(height: 8),
+      if (clips.isEmpty) intro('Choose videos to start a batch.'),
+      for (final clip in clips)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: _StudioPanel(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: _ClipRow(
+              clip: clip,
+              detail: '${clip.size} · Ready',
+              trailing: IconButton(
+                tooltip: 'Remove ${clip.name}',
+                onPressed: () => setState(() {
+                  queuedClips.remove(clip.name);
+                  selected.remove(clip.name);
+                }),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ),
+        ),
+      TextButton.icon(
+        onPressed: () => open('selection'),
+        icon: const Icon(Icons.add),
+        label: const Text('Add videos'),
+      ),
+      _StudioPanel(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: row('Batch preset', preset, Icons.tune, 'compression'),
+      ),
+      action(
+        'Compress batch',
+        clips.isEmpty ? null : () => startEncoding(batch: true),
+      ),
+    ];
+  }
+
+  List<Widget> studioCompare(BuildContext context) {
+    final displayOriginal = comparison == 0;
+    return [
+      SegmentedButton<int>(
+        segments: const [
+          ButtonSegment(value: 0, label: Text('Original')),
+          ButtonSegment(value: 1, label: Text('Compressed')),
+        ],
+        selected: {comparison},
+        onSelectionChanged: (value) =>
+            setState(() => comparison = value.single),
+      ),
+      const SizedBox(height: 12),
+      AnimatedSwitcher(
+        duration: _motionTime(context, 220),
+        child: _ClipHero(
+          key: ValueKey(comparison),
+          clip: activeClip,
+          height: 176,
+          caption: displayOriginal ? 'Original sample' : 'Compressed sample',
+        ),
+      ),
+      const SizedBox(height: 15),
+      _SavingsPreview(input: sampleInput, output: sampleOutput),
+      const SizedBox(height: 10),
+      _StudioPanel(
+        child: Row(
+          children: [
+            Icon(displayOriginal ? Icons.movie_outlined : Icons.compress),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                displayOriginal
+                    ? activeClip.details
+                    : 'Sample export · ${formatMb(sampleOutput)}',
+              ),
+            ),
+          ],
+        ),
+      ),
+      action('Back to result', () => open('result')),
+    ];
+  }
+
+  List<Widget> studioHistory(BuildContext context) {
+    return [
+      const _StudioHeading('Recent exports', detail: '2 samples'),
+      const SizedBox(height: 9),
+      for (final clip in _SampleClip.clips.take(2))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: _StudioPanel(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: _ClipRow(
+              clip: clip,
+              detail: clip == _SampleClip.coast
+                  ? '26.8 MB · Completed'
+                  : '11.4 MB · Completed',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openHistoryResult(clip),
+            ),
+          ),
+        ),
+      TextButton(
+        onPressed: () => open('empty'),
+        child: const Text('Preview empty history'),
+      ),
+    ];
+  }
+
+  List<Widget> studioPremium(BuildContext context) {
+    final accents = LearnerAccents.of(context);
+    return [
+      _StudioPanel(
+        background: accents.band,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.workspace_premium_rounded,
+              color: accents.gold,
+              size: 37,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              r'$6.99',
+              style: TextStyle(
+                color: accents.bandInk,
+                fontSize: 43,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Lifetime access · Sample US price',
+              style: TextStyle(color: accents.bandInk),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _StudioPanel(
+        child: Column(
+          children: [
+            for (final (icon, text, detail) in const [
+              (
+                Icons.movie_filter_outlined,
+                'Ad-free workspace',
+                'Compress without ad interruptions',
+              ),
+              (
+                Icons.video_library_outlined,
+                'Larger batch queues',
+                'Process more clips together',
+              ),
+              (Icons.tune, 'Advanced output controls', 'Fine-tune your export'),
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(icon, color: accents.blueInk),
+                title: Text(
+                  text,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(detail),
+              ),
+          ],
+        ),
+      ),
+      action('Get lifetime Pro', null),
+      const Center(
+        child: Text('Checkout and restore are unavailable in this preview.'),
+      ),
+    ];
+  }
+
+  List<Widget> studioSettings(BuildContext context) {
+    return [
+      const _StudioHeading('Appearance'),
+      const SizedBox(height: 8),
+      _StudioPanel(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 7,
+          children: [
+            for (final (value, icon, label) in const [
+              (ThemeMode.system, Icons.brightness_auto_outlined, 'System'),
+              (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+              (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+            ])
+              ChoiceChip(
+                avatar: Icon(icon, size: 17),
+                label: Text(label),
+                selected: mode == value,
+                onSelected: (_) => setState(() => mode = value),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      const _StudioHeading('Privacy'),
+      const SizedBox(height: 8),
+      const _StudioPanel(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.phonelink_lock_outlined),
+          title: Text('On-device processing'),
+          subtitle: Text(
+            'The production design keeps video files on your device.',
+          ),
+        ),
+      ),
+      const SizedBox(height: 18),
+      _StudioPanel(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: row(
+          'Video Compressor Pro',
+          'Lifetime upgrade preview',
+          Icons.workspace_premium_outlined,
+          'premium',
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> studioStatus(BuildContext context, {required bool failed}) {
+    final colors = Theme.of(context).colorScheme;
+    final accents = LearnerAccents.of(context);
+    return [
+      _StudioPanel(
+        background: failed
+            ? Color.alphaBlend(
+                colors.error.withValues(alpha: .08),
+                colors.surface,
+              )
+            : accents.blueSurface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Icon(
+                failed
+                    ? Icons.broken_image_outlined
+                    : Icons.video_library_outlined,
+                size: 53,
+                color: failed ? colors.error : accents.blueInk,
+              ),
+            ),
+            const SizedBox(height: 14),
+            intro(
+              failed
+                  ? 'This sample clip could not be opened. Select it again or pick another video.'
+                  : 'Your completed exports will appear here.',
+            ),
+            action(
+              failed ? 'Choose another video' : 'Select a video',
+              () => open('selection'),
+            ),
+            if (failed)
+              TextButton(
+                onPressed: () => open('home'),
+                child: const Text('Back to home'),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> content(BuildContext context) {
+    if (studio) {
+      final page = studioScreen(context);
+      if (page != null) return page;
+    }
     final c = Theme.of(context).colorScheme;
     switch (screen) {
       case 'selection':
@@ -359,12 +834,16 @@ class _VideoCompressorState extends State<VideoCompressor> {
       case 'processing':
         if (studio) {
           return [
-            const _EncodingPreview(),
+            _EncodingPreview(batch: encodingBatch),
             const SizedBox(height: 12),
-            fileRow('Coast walk.mp4', '1080p · MP4'),
+            if (encodingBatch)
+              for (final clip in batchClips)
+                _ClipRow(clip: clip, detail: clip.details)
+            else
+              _ClipRow(clip: activeClip, detail: activeClip.details),
             action('Preview result', () => open('result')),
             TextButton(
-              onPressed: () => open('compression'),
+              onPressed: () => open(encodingBatch ? 'batch' : 'compression'),
               child: const Text('Cancel'),
             ),
           ];
@@ -392,15 +871,38 @@ class _VideoCompressorState extends State<VideoCompressor> {
         ];
       case 'result':
         return [
-          preview('Coast walk.mp4'),
+          if (studio && encodingBatch)
+            _StudioPanel(
+              child: Column(
+                children: [
+                  const _StudioHeading('Completed sample batch'),
+                  for (final clip in batchClips)
+                    _ClipRow(
+                      clip: clip,
+                      detail: formatMb(clip.sizes[presetIndex]),
+                    ),
+                ],
+              ),
+            )
+          else if (studio)
+            _ClipHero(clip: activeClip, caption: activeClip.name)
+          else
+            preview('Coast walk.mp4'),
           const SizedBox(height: 18),
-          if (studio) const _SavingsPreview() else stats(c),
-          row(
-            'Before & after',
-            'Compare sample output',
-            Icons.compare_arrows,
-            'compare',
-          ),
+          if (studio)
+            _SavingsPreview(
+              input: encodingBatch ? batchSizeAt(0) : sampleInput,
+              output: encodingBatch ? batchSizeAt(presetIndex) : sampleOutput,
+            )
+          else
+            stats(c),
+          if (!studio || !encodingBatch)
+            row(
+              'Before & after',
+              'Compare sample output',
+              Icons.compare_arrows,
+              'compare',
+            ),
           Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -426,7 +928,10 @@ class _VideoCompressorState extends State<VideoCompressor> {
         return [
           preview('Sample comparison'),
           const SizedBox(height: 18),
-          if (studio) const _SavingsPreview() else stats(c),
+          if (studio)
+            _SavingsPreview(input: sampleInput, output: sampleOutput)
+          else
+            stats(c),
           fileRow('Original', '1080p · H.264 · 84.2 MB'),
           fileRow('Compressed', '720p · H.264 · 26.8 MB'),
           action('Back to result', () => open('result')),
@@ -654,7 +1159,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
           title: const Text('Coast walk.mp4'),
           subtitle: const Text('26.8 MB · Sample result'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => open('result'),
+          onTap: () => openHistoryResult(_SampleClip.coast),
         ),
       ),
     ];
@@ -664,23 +1169,19 @@ class _VideoCompressorState extends State<VideoCompressor> {
     final colors = Theme.of(context).colorScheme;
     final accents = LearnerAccents.of(context);
     const presets = [
-      ('Smaller file', '480p · Smaller uploads', Icons.compress, '18.6 MB'),
-      ('Balanced', '720p · Everyday sharing', Icons.tune, '26.8 MB'),
-      (
-        'Higher quality',
-        '1080p · Finer detail',
-        Icons.high_quality_outlined,
-        '43.1 MB',
-      ),
+      ('Smaller file', '480p · Smaller uploads', Icons.compress),
+      ('Balanced', '720p · Everyday sharing', Icons.tune),
+      ('Higher quality', '1080p · Finer detail', Icons.high_quality_outlined),
     ];
-    final estimate = presets.firstWhere((item) => item.$1 == preset).$4;
+    final estimate = formatMb(sampleOutput);
     return [
-      const _CoastFrame(
+      _ClipHero(
+        clip: activeClip,
         height: 125,
-        footer: _PreviewLabel('Coast walk.mp4 · 84.2 MB'),
+        caption: '${activeClip.name} · ${activeClip.size}',
       ),
       const SizedBox(height: 14),
-      for (final (name, details, icon, _) in presets)
+      for (final (name, details, icon) in presets)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: AnimatedContainer(

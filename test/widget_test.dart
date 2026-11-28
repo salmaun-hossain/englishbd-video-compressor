@@ -1,6 +1,6 @@
 import 'dart:ui' show Size;
 
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show EditableText, SizedBox;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:videocompressor/main.dart';
@@ -65,5 +65,42 @@ void main() {
     expect(find.text('62%'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('62%'), findsOneWidget);
+  });
+  testWidgets(
+    'Search can filter the clip picker and restore the full library',
+    (tester) async {
+      await tester.pumpWidget(
+        const VideoCompressor(initialScreen: 'selection'),
+      );
+      await tester.enterText(find.byType(EditableText), 'city');
+      await tester.pumpAndSettle();
+      expect(find.text('Coast walk.mp4'), findsNothing);
+      expect(find.text('City dusk.mp4'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'nothing matches');
+      await tester.pumpAndSettle();
+      expect(find.text('No sample videos match that search.'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.pumpAndSettle();
+      expect(find.text('Coast walk.mp4'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Batch removal and comparison switch update the preview', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const VideoCompressor(initialScreen: 'batch'));
+    await tester.tap(find.byTooltip('Remove City dusk.mp4'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 video'), findsOneWidget);
+    expect(find.text('City dusk.mp4'), findsNothing);
+    await tester.tap(find.text('Compress batch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Encoding sample batch'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const VideoCompressor(initialScreen: 'compare'));
+    await tester.tap(find.text('Compressed').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Compressed sample'), findsOneWidget);
   });
 }

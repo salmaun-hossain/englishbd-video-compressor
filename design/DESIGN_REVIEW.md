@@ -10,6 +10,26 @@ All concepts use the shared EnglishBD Theme A palette, with a warm cream canvas 
 
 **Recommendation · Concept A.** Selecting a clip is the most prominent action. Presets come before technical controls, and the sample result presents the original and compressed sizes before Save or Share.
 
+## Concept A · full UI and interaction review
+
+Version 4 covers the full Android flow using interactive sample data. The gallery has search and multi-select with visible selection state. Compression keeps its main action pinned while Advanced groups resolution, codec, frame rate and audio. The trim screen shows a filmstrip and updates both time handles and the selected duration. The batch queue supports adding and removing clips, sample processing and aggregate savings. A single result keeps its original and compressed sizes together and offers an animated comparison switch. History, Pro, appearance settings, failure and empty states use the same visual system.
+
+| Task | Review path |
+| --- | --- |
+| Compress a clip | Home → Select videos → Compression → Processing → Result |
+| Fine-tune output | Compression → Advanced settings or Trim video |
+| Process multiple clips | Select multiple → Batch compression → Processing → Batch result |
+| Compare a result | Result → Before & after → Original or Compressed |
+| Find an earlier export | History → Sample result |
+| Adjust appearance | Settings → System, Light or Dark |
+| Preview the lifetime offer | Home or Settings → Video Compressor Pro |
+
+- [Full UI walkthrough on Android](review/v4/motion-preview.mp4)
+- [All 15 Android screens](review/v4/overview.png)
+- [Individual screenshot files](review/v4/)
+
+The picker, output estimates, encoding and checkout use demo data at the design approval gate. File handling, media encoding and purchase integration follow explicit design approval.
+
 ## Concept A · blue, teal and gold
 
 Version 3 carries the EnglishBD learner app’s blue and gold into Video Compressor. The blue media card anchors Home. Blue identifies the selected preset and encoding progress. Gold highlights the sample file-size savings. Teal still identifies the main commands. Light and dark modes each use the corresponding learner accents.

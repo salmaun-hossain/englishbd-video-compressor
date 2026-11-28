@@ -1,5 +1,6 @@
 """Capture the Android debug prototype into the design review folders."""
 
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -38,7 +39,7 @@ def capture(concept, screen, path):
         capture_output=True,
         timeout=25,
     )
-    time.sleep(0.65)
+    time.sleep(1.45)
     png = subprocess.check_output([ADB, "exec-out", "screencap", "-p"], timeout=15)
     if not png.startswith(b"\x89PNG\r\n\x1a\n"):
         raise RuntimeError(f"Android did not return a PNG for {screen}")
@@ -48,13 +49,19 @@ def capture(concept, screen, path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", type=int, default=1)
+    parser.add_argument("--review-only", action="store_true")
+    args = parser.parse_args()
     for index, (screen, name) in enumerate(SCREENS):
-        path = ROOT / "design" / "review" / "v1" / f"{name}.png"
+        path = ROOT / "design" / "review" / f"v{args.version}" / f"{name}.png"
         capture("a", screen, path)
-        if index in CONCEPT_SCREENS:
+        if not args.review_only and index in CONCEPT_SCREENS:
             copy = ROOT / "design" / "concepts" / "concept-a" / f"{name.replace('-home-light', '-home')}.png"
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(path.read_bytes())
+    if args.review_only:
+        return
     for concept in ("b", "c"):
         for index, (screen, name) in enumerate(SCREENS):
             if index in CONCEPT_SCREENS:

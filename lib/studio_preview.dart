@@ -112,7 +112,8 @@ class _PreviewLabel extends StatelessWidget {
 }
 
 class _EncodingPreview extends StatelessWidget {
-  const _EncodingPreview();
+  const _EncodingPreview({required this.batch});
+  final bool batch;
 
   @override
   Widget build(BuildContext context) {
@@ -153,10 +154,10 @@ class _EncodingPreview extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Encoding sample video',
+            Text(
+              batch ? 'Encoding sample batch' : 'Encoding sample video',
               textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -171,7 +172,9 @@ class _EncodingPreview extends StatelessWidget {
 }
 
 class _SavingsPreview extends StatelessWidget {
-  const _SavingsPreview();
+  const _SavingsPreview({required this.input, required this.output});
+  final double input;
+  final double output;
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +196,7 @@ class _SavingsPreview extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Text(
-                '57.4 MB saved',
+                '${(input - output).toStringAsFixed(1)} MB saved',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: accents.goldInk,
                   fontWeight: FontWeight.w800,
@@ -204,15 +207,15 @@ class _SavingsPreview extends StatelessWidget {
           const SizedBox(height: 17),
           _SizeBar(
             label: 'Original',
-            size: '84.2 MB',
+            size: '${input.toStringAsFixed(1)} MB',
             fraction: 1,
             color: colors.outline,
           ),
           const SizedBox(height: 12),
           _SizeBar(
             label: 'Compressed',
-            size: '26.8 MB',
-            fraction: 26.8 / 84.2,
+            size: '${output.toStringAsFixed(1)} MB',
+            fraction: output / input,
             color: colors.primary,
           ),
         ],
@@ -262,4 +265,258 @@ class _SizeBar extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SampleClip {
+  const _SampleClip(this.name, this.details, this.size, this.icon, this.sizes);
+
+  final String name;
+  final String details;
+  final String size;
+  final IconData icon;
+  final List<double> sizes;
+
+  static const coast = _SampleClip(
+    'Coast walk.mp4',
+    '1080p · 00:42 · 84.2 MB',
+    '84.2 MB',
+    Icons.landscape_outlined,
+    [84.2, 18.6, 26.8, 43.1],
+  );
+  static const clips = [
+    coast,
+    _SampleClip(
+      'City dusk.mp4',
+      '720p · 00:42 · 36.8 MB',
+      '36.8 MB',
+      Icons.location_city_outlined,
+      [36.8, 8.3, 11.4, 21.2],
+    ),
+    _SampleClip(
+      'Studio test.mov',
+      '1080p · 00:42 · 58.6 MB',
+      '58.6 MB',
+      Icons.video_camera_front_outlined,
+      [58.6, 13.2, 18.8, 30.5],
+    ),
+  ];
+}
+
+class _ClipThumbnail extends StatelessWidget {
+  const _ClipThumbnail({required this.clip});
+  final _SampleClip clip;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = LearnerAccents.of(context);
+    return SizedBox(
+      width: 52,
+      height: 43,
+      child: clip == _SampleClip.coast
+          ? const _CoastFrame(height: 43)
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: accents.blueSurface,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(clip.icon, color: accents.blueInk),
+            ),
+    );
+  }
+}
+
+class _ClipRow extends StatelessWidget {
+  const _ClipRow({
+    required this.clip,
+    required this.detail,
+    this.trailing,
+    this.onTap,
+  });
+  final _SampleClip clip;
+  final String detail;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: _ClipThumbnail(clip: clip),
+    title: Text(clip.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(detail),
+    trailing: trailing,
+    onTap: onTap,
+  );
+}
+
+class _ClipHero extends StatelessWidget {
+  const _ClipHero({
+    super.key,
+    required this.clip,
+    required this.caption,
+    this.height = 156,
+  });
+  final _SampleClip clip;
+  final String caption;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (clip == _SampleClip.coast) {
+      return _CoastFrame(
+        height: height,
+        footer: _PreviewLabel(caption, icon: Icons.movie_outlined),
+      );
+    }
+    final accents = LearnerAccents.of(context);
+    return _StudioPanel(
+      background: accents.band,
+      child: SizedBox(
+        height: height - 36,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(clip.icon, color: accents.bandInk, size: 38),
+            const SizedBox(height: 8),
+            Text(
+              caption,
+              style: TextStyle(color: accents.bandInk),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StudioHeading extends StatelessWidget {
+  const _StudioHeading(this.title, {this.detail});
+  final String title;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 5,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        if (detail != null)
+          Text(
+            detail!,
+            style: TextStyle(
+              fontSize: 13,
+              color: LearnerAccents.of(context).blueInk,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.clip, required this.selection});
+  final _SampleClip clip;
+  final RangeValues selection;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = LearnerAccents.of(context);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 52,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final start = selection.start / 42 * bounds.maxWidth;
+              final end = selection.end / 42 * bounds.maxWidth;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Row(
+                    children: [
+                      for (var index = 0; index < 6; index++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 2),
+                            child: clip == _SampleClip.coast
+                                ? Image.asset(
+                                    'assets/preview/coast.jpg',
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment(index / 3 - 1, 0),
+                                  )
+                                : ColoredBox(
+                                    color: accents.blueSurface,
+                                    child: Icon(
+                                      clip.icon,
+                                      color: accents.blueInk,
+                                      size: 16,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: start,
+                    child: const ColoredBox(color: Colors.black54),
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: bounds.maxWidth - end,
+                    child: const ColoredBox(color: Colors.black54),
+                  ),
+                  Positioned(
+                    left: start,
+                    top: 0,
+                    bottom: 0,
+                    width: end - start,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: accents.gold, width: 3),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TrimTime extends StatelessWidget {
+  const _TrimTime(this.label, this.seconds);
+  final String label;
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label),
+      Text(
+        '00:${seconds.toString().padLeft(2, '0')}',
+        style: const TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          fontFeatures: [ui.FontFeature.tabularFigures()],
+        ),
+      ),
+    ],
+  );
 }
