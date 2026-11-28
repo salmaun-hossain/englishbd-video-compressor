@@ -54,3 +54,6 @@ app.*.map.json
 *.pfx
 *.keystore
 android/key.properties
+
+node_modules/
+.kotlin/

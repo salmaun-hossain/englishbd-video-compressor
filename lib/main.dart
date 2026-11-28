@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'englishbd_colors.dart';
 import 'monetization/video_ads.dart';
+import 'monetization/purchases.dart';
 
 part 'studio_preview.dart';
 part 'media_workflow.dart';
@@ -96,6 +97,7 @@ class _VideoCompressorState extends State<VideoCompressor> {
   bool get studio => widget.concept == 'a';
 
   void open(String target) => setState(() {
+    if (target == 'premium' && !widget.previewMode) unawaited(purchases.load());
     if (target == 'selection') pickerQuery = '';
     if (target == 'compare') comparison = 0;
     screen = target;
@@ -104,7 +106,10 @@ class _VideoCompressorState extends State<VideoCompressor> {
   @override
   void initState() {
     super.initState();
-    if (!widget.previewMode) unawaited(loadDeviceHistory());
+    if (!widget.previewMode) {
+      unawaited(loadDeviceHistory());
+      unawaited(purchases.start());
+    }
   }
 
   Future<void> loadDeviceHistory() async {
@@ -882,12 +887,54 @@ class _VideoCompressorState extends State<VideoCompressor> {
             pickingDevice ? null : () => pickDeviceVideos(),
           ),
         ];
+      case 'premium':
+        return [devicePremium(context)];
       case 'settings':
         return [...studioSettings(context), const VideoAdPrivacy()];
       default:
         return studioScreen(context) ?? [];
     }
   }
+
+  Widget devicePremium(BuildContext context) => ListenableBuilder(
+    listenable: purchases,
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StudioPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'One-time purchase',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text('Remove ads with Pro. Google Play handles payment.'),
+              if (purchases.product != null) Text(purchases.product!.price),
+              if (purchases.premium) const Text('Pro is active.'),
+              if (purchases.loading) const LinearProgressIndicator(),
+              if (purchases.message != null) Text(purchases.message!),
+              if (!Purchases.enabled)
+                const Text('Pro is currently unavailable.'),
+            ],
+          ),
+        ),
+        action(
+          'Buy Pro',
+          purchases.product == null || purchases.busy || purchases.premium
+              ? null
+              : purchases.buy,
+        ),
+        OutlinedButton(
+          onPressed: Purchases.enabled && !purchases.busy
+              ? purchases.restore
+              : null,
+          child: const Text('Restore purchases'),
+        ),
+      ],
+    ),
+  );
 
   List<Widget>? studioScreen(BuildContext context) => switch (screen) {
     'selection' => studioPicker(context),

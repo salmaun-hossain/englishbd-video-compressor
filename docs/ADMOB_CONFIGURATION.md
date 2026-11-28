@@ -19,3 +19,5 @@ Home and History reuse the reference application's consent and adaptive sizing p
 The public [app-ads.txt](https://englishbd.com/app-ads.txt) returned the EnglishBD publisher record. App-level readiness remains pending while Video Compressor is unlisted. Store linkage, app verification, regional privacy messaging, premium ad suppression, and live monetization validation remain release gates.
 
 Sources are the [Google Flutter banner guide](https://developers.google.com/admob/flutter/banner) and [Google UMP setup guide](https://developers.google.com/admob/flutter/privacy).
+
+Version 2 is configured with APP-003 Home and History production banner IDs. Requests still depend on UMP consent and AdMob app readiness. The signed version 1 draft has advertising disabled and must be replaced by a verified newer bundle before release.

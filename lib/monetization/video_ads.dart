@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'purchases.dart';
+
 class VideoAds {
   static const _test = bool.fromEnvironment('VC_TEST_ADS');
   static const _production = bool.fromEnvironment('VC_PRODUCTION_ADS');
@@ -67,16 +69,24 @@ class VideoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final unit = VideoAds.bannerUnit(history: history);
     if (unit == null) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final width = bounds.maxWidth.floor();
-        return width < 320
-            ? const SizedBox.shrink()
-            : _AdaptiveBanner(
-                key: ValueKey((unit, width)),
-                unit: unit,
-                width: width,
-              );
+    return ListenableBuilder(
+      listenable: purchases,
+      builder: (context, _) {
+        if (purchases.premium || purchases.initializing) {
+          return const SizedBox.shrink();
+        }
+        return LayoutBuilder(
+          builder: (context, bounds) {
+            final width = bounds.maxWidth.floor();
+            return width < 320
+                ? const SizedBox.shrink()
+                : _AdaptiveBanner(
+                    key: ValueKey((unit, width)),
+                    unit: unit,
+                    width: width,
+                  );
+          },
+        );
       },
     );
   }
